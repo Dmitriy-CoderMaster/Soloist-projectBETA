@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block heading %}{{ t(loc, 'stock.title') }}{% endblock %}
+{% block actions %}<a class="btn" href="/reports/stock.xlsx">Excel .xlsx</a>{% endblock %}
+{% block body %}
+<section class="panel">
+  {% if not rows %}
+    <p class="empty">{{ t(loc, 'stock.empty') }}</p>
+  {% else %}
+  <table>
+    <thead>
+      <tr>
+        <th>{{ t(loc, 'doc.warehouse') }}</th>
+        <th>{{ t(loc, 'goods.sku') }}</th>
+        <th>{{ t(loc, 'doc.item') }}</th>
+        <th>{{ t(loc, 'goods.unit') }}</th>
+        <th class="num">{{ t(loc, 'stock.qty') }}</th>
+        <th class="num">{{ t(loc, 'stock.avg') }}</th>
+        <th class="num">{{ t(loc, 'stock.cost') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.warehouse.name }}</td>
+        <td>{{ r.item.sku }}</td>
+        <td>{{ item_name(r.item, loc) }}</td>
+        <td>{{ r.item.unit }}</td>
+        <td class="num">{{ qty(r.qty) }}</td>
+        <td class="num">{{ money(r.avg, loc) }}</td>
+        <td class="num">{{ money(r.cost, loc) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+<section class="panel">
+  <h2>{{ t(loc, 'stock.moves') }}</h2>
+  {% if not moves %}
+    <p class="empty">{{ t(loc, 'stock.empty') }}</p>
+  {% else %}
+  <table>
+    <thead>
+      <tr>
+        <th>{{ t(loc, 'doc.date') }}</th>
+        <th>{{ t(loc, 'doc.number') }}</th>
+        <th>{{ t(loc, 'doc.item') }}</th>
+        <th class="num">{{ t(loc, 'stock.qty') }}</th>
+        <th class="num">{{ t(loc, 'stock.cost') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in moves %}
+      <tr>
+        <td>{{ m.document.doc_date.strftime('%d.%m.%Y') }}</td>
+        <td><a href="/documents/{{ m.document_id }}">{{ m.document.number }}</a></td>
+        <td>{{ item_name(m.nomenclature, loc) }}</td>
+        <td class="num">{{ qty(m.qty) }}</td>
+        <td class="num">{{ money(m.cost_tiyin, loc) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+{% endblock %}

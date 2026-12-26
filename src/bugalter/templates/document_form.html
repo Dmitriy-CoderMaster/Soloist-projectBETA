@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block heading %}{{ t(loc, 'doc.' + doc_type) }}{% if doc %} · {{ doc.number }}{% endif %}{% endblock %}
+{% block actions %}
+  {% if doc %}
+    <a class="btn" href="/documents/{{ doc.id }}/print" target="_blank">{{ t(loc, 'doc.print') }}</a>
+    <span class="pill {{ doc.status }}">{{ t(loc, 'doc.' + doc.status) }}</span>
+  {% endif %}
+{% endblock %}
+{% block body %}
+<form class="doc-form" method="post" id="doc-form">
+  <section class="panel grid-3">
+    <label>{{ t(loc, 'doc.date') }}
+      <input type="date" name="doc_date" value="{{ today }}" {% if doc and doc.status == 'posted' %}readonly{% endif %}>
+    </label>
+    <label>{{ t(loc, 'doc.counterparty') }}
+      <select name="counterparty_id" {% if doc and doc.status == 'posted' %}disabled{% endif %}>
+        <option value=""></option>
+        {% for p in parties %}
+          <option value="{{ p.id }}" {% if (doc and doc.counterparty_id == p.id) or (not doc and default_counterparty_id == p.id) %}selected{% endif %}>{{ p.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% if doc_type in ['sale', 'purchase'] %}
+    <label>{{ t(loc, 'doc.warehouse') }}
+      <select name="warehouse_id" {% if doc and doc.status == 'posted' %}disabled{% endif %}>
+        {% for w in warehouses %}
+          <option value="{{ w.id }}" {% if doc and doc.warehouse_id == w.id %}selected{% endif %}>{{ w.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% elif doc_type not in ['invoice'] %}
+    <label>{{ t(loc, 'doc.amount') }}
+      <input name="amount" class="num" inputmode="decimal" value="{% if doc %}{{ '%.2f'|format(doc.amount_tiyin / 100) }}{% endif %}" {% if doc and doc.status == 'posted' %}readonly{% endif %}>
+    </label>
+    {% endif %}
+    {% if doc_type in ['expense', 'other_expense'] %}
+    <label>{{ t(loc, 'doc.article') }}
+      <select name="article_id" {% if doc and doc.status == 'posted' %}disabled{% endif %}>
+        <option value=""></option>
+        {% for a in articles %}
+          <option value="{{ a.id }}" {% if doc and doc.article_id == a.id %}selected{% endif %}>{{ a.code }} · {{ a.name_ru if loc == 'ru' else (a.name_uz_cyrl if loc == 'uz-Cyrl' else a.name_uz) }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% if not doc or doc.status != 'posted' %}
+    <details class="quick-add">
+      <summary class="btn">+ {{ t(loc, 'quick.article') }}</summary>
+      <div class="quick-grid">
+        <input name="quick_article_name_ru" placeholder="{{ t(loc, 'lang.ru') }}">
+        <input name="quick_article_code" placeholder="Код, например OTHER_MISC">
+        <select name="quick_article_account"><option value="9410">9410 · {{ t(loc, 'quick.expense_account') }}</option><option value="9430">9430 · {{ t(loc, 'quick.admin_account') }}</option></select>
+        <button type="button" class="btn" id="quick-article">{{ t(loc, 'btn.create') }}</button>
+      </div>
+      <small class="muted" id="quick-article-message"></small>
+    </details>
+    {% endif %}
+    {% endif %}
+    {% if doc_type in ['salary', 'salary_payment'] %}
+    <label>{{ t(loc, 'doc.employee') }}
+      <select name="employee_id" {% if doc and doc.status == 'posted' %}disabled{% endif %}>
+        <option value=""></option>
+        {% for employee in employees %}<option value="{{ employee.id }}" {% if doc and doc.employee_id == employee.id %}selected{% endif %}>{{ employee.full_name }} · {{ employee.position }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    <label class="span-3">{{ t(loc, 'doc.comment') }}
+      <input name="comment" value="{{ doc.comment if doc else '' }}" {% if doc and doc.status == 'posted' %}readonly{% endif %}>
+    </label>
+  </section>
+
+  {% if has_lines %}
+  <section class="panel">
+    <table id="lines">
+      <thead>
+        <tr>
+          <th>{{ t(loc, 'doc.item') }}</th>
+          <th>{{ t(loc, 'doc.qty') }}</th>
+          <th>{{ t(loc, 'doc.price') }}</th>
+          <th>{{ t(loc, 'doc.vat') }} %</th>
+          <th class="num">{{ t(loc, 'doc.amount') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if doc and doc.lines %}
+          {% for line in doc.lines %}
+          <tr>
+            <td>
+              <select name="item_id">
+                <option value=""></option>
+                {% for g in goods %}
+                <option value="{{ g.id }}" {% if line.nomenclature_id == g.id %}selected{% endif %}>{{ item_name(g, loc) }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td><input name="qty" value="{{ '%.3f'|format(line.qty / 1000) }}"></td>
+            <td><input name="price" class="num" value="{{ '%.2f'|format(line.price_tiyin / 100) }}"></td>
+            <td><input name="vat" value="{{ '%.2f'|format(line.vat_bp / 100) }}"></td>
+            <td class="num line-sum">{{ money(line.amount_tiyin, loc) }}</td>
+          </tr>
+          {% endfor %}
+        {% endif %}
+      </tbody>
+    </table>
+    {% if not doc or doc.status != 'posted' %}
+    <button type="button" class="btn" id="add-line">+ {{ t(loc, 'doc.add_line') }}</button>
+    <details class="quick-add">
+      <summary class="btn">+ {{ t(loc, 'quick.item') }}</summary>
+      <div class="quick-grid">
+        <input name="quick_item_name_ru" placeholder="{{ t(loc, 'lang.ru') }}">
+        <input name="quick_item_sku" placeholder="{{ t(loc, 'goods.sku') }}">
+        <input name="quick_item_unit" value="шт" placeholder="{{ t(loc, 'goods.unit') }}">
+        <button type="button" class="btn" id="quick-item">{{ t(loc, 'btn.create') }}</button>
+      </div>
+      <small class="muted" id="quick-item-message"></small>
+    </details>
+    {% endif %}
+    <p class="total">{{ t(loc, 'osv.total') }}: <b id="doc-total">{{ money(doc.amount_tiyin if doc else 0, loc) }}</b></p>
+  </section>
+  <template id="line-tpl">
+    <tr>
+      <td>
+        <select name="item_id">
+          <option value=""></option>
+          {% for g in goods %}
+          <option value="{{ g.id }}">{{ item_name(g, loc) }}</option>
+          {% endfor %}
+        </select>
+      </td>
+      <td><input name="qty" value="1"></td>
+      <td><input name="price" class="num" value=""></td>
+      <td><input name="vat" value="12"></td>
+      <td class="num line-sum">—</td>
+    </tr>
+  </template>
+  {% endif %}
+
+  {% if doc and doc.entries %}
+  <section class="panel">
+    <h2>{{ t(loc, 'doc.entries') }}</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>{{ t(loc, 'doc.dt') }}</th>
+          <th>{{ t(loc, 'doc.ct') }}</th>
+          <th class="num">{{ t(loc, 'doc.amount') }}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in doc.entries %}
+        <tr>
+          <td>{{ e.debit.code }} {{ account_name(e.debit, loc) }}</td>
+          <td>{{ e.credit.code }} {{ account_name(e.credit, loc) }}</td>
+          <td class="num">{{ money(e.amount_tiyin, loc) }}</td>
+          <td>{{ e.memo }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+
+  <div class="doc-bar">
+    {% if not doc or doc.status != 'posted' %}
+      <button class="btn" name="action" value="save">{{ t(loc, 'doc.save') }}</button>
+      <button class="btn primary" name="action" value="post" title="Ctrl+Enter">{{ t(loc, 'doc.post') }}</button>
+    {% else %}
+      {% if user.role in ['admin', 'chief'] %}<button class="btn" name="action" value="unpost">{{ t(loc, 'doc.unpost') }}</button>{% endif %}
+    {% endif %}
+    <span class="muted">Ctrl+Enter — {{ t(loc, 'doc.post') }}</span>
+  </div>
+</form>
+{% endblock %}

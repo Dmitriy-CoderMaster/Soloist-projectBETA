@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block heading %}{{ t(loc, 'employees.title') }}{% endblock %}
+{% block body %}
+<section class="split">
+  <div class="panel"><div class="panel-head"><div><h2>{{ t(loc, 'employees.list') }}</h2><p class="muted">{{ t(loc, 'employees.hint') }}</p></div></div><table><thead><tr><th>{{ t(loc, 'employees.name') }}</th><th>{{ t(loc, 'employees.position') }}</th><th>{{ t(loc, 'employees.phone') }}</th><th>{{ t(loc, 'employees.salary') }}</th><th>{{ t(loc, 'employees.status') }}</th></tr></thead><tbody>
+  {% for e in employees %}<tr><td><strong>{{ e.full_name }}</strong><br><small class="muted">{{ e.pinfl }}</small></td><td>{{ e.position or '—' }}</td><td>{{ e.phone or '—' }}</td><td class="num">{{ money(e.salary_tiyin, loc) }}</td><td><span class="pill {{ 'posted' if e.status == 'active' else 'draft' }}">{{ t(loc, 'employees.active' if e.status == 'active' else 'employees.inactive') }}</span></td></tr>{% else %}<tr><td colspan="5" class="empty">{{ t(loc, 'employees.empty') }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  <form class="panel form" method="post"><h2>{{ t(loc, 'employees.add') }}</h2><label>{{ t(loc, 'employees.name') }}<input name="full_name" required></label><label>{{ t(loc, 'employees.position') }}<input name="position"></label><label>{{ t(loc, 'employees.phone') }}<input name="phone"></label><label>{{ t(loc, 'employees.pinfl') }}<input name="pinfl"></label><label>{{ t(loc, 'employees.hire_date') }}<input name="hire_date" type="date"></label><label>{{ t(loc, 'employees.salary') }}<input name="salary" inputmode="decimal" placeholder="0.00"></label><button class="btn primary" type="submit">{{ t(loc, 'btn.create') }}</button></form>
+</section>
+{% endblock %}

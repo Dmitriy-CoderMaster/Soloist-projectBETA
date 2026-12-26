@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block heading %}{{ t(loc, 'payroll.title') }}{% endblock %}
+{% block body %}
+<section class="split">
+  <form class="panel form" method="post" action="/payroll/accrue"><h2>{{ t(loc, 'payroll.accrue') }}</h2><label>{{ t(loc, 'doc.employee') }}<select name="employee_id" required><option value=""></option>{% for e in employees %}<option value="{{ e.id }}">{{ e.full_name }} · {{ money(e.salary_tiyin, loc) }}</option>{% endfor %}</select></label><label>{{ t(loc, 'payroll.period') }}<input name="period" type="month" value="{{ today[:7] }}" required></label><label>{{ t(loc, 'payroll.bonus') }}<input name="bonus" value="0" inputmode="decimal"></label><label>{{ t(loc, 'payroll.deduction') }}<input name="deduction" value="0" inputmode="decimal"></label><button class="btn primary" type="submit">{{ t(loc, 'payroll.post') }}</button></form>
+  <div class="panel"><h2>{{ t(loc, 'payroll.history') }}</h2><table><thead><tr><th>{{ t(loc, 'payroll.period') }}</th><th>{{ t(loc, 'doc.employee') }}</th><th>{{ t(loc, 'payroll.base') }}</th><th>{{ t(loc, 'payroll.bonus') }}</th><th>{{ t(loc, 'payroll.deduction') }}</th><th class="num">{{ t(loc, 'payroll.net') }}</th><th>{{ t(loc, 'doc.status') }}</th></tr></thead><tbody>{% for a in accruals %}<tr><td>{{ a.period.strftime('%m.%Y') }}</td><td>{{ a.employee.full_name }}</td><td>{{ money(a.base_tiyin, loc) }}</td><td>{{ money(a.bonus_tiyin, loc) }}</td><td>{{ money(a.deduction_tiyin, loc) }}</td><td class="num"><strong>{{ money(a.net_tiyin, loc) }}</strong></td><td><span class="pill posted">{{ t(loc, 'doc.posted') }}</span></td></tr>{% else %}<tr><td colspan="7" class="empty">{{ t(loc, 'payroll.empty') }}</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endblock %}

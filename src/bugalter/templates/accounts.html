@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block heading %}{{ t(loc, 'accounts.title') }}{% endblock %}
+{% block body %}
+<section class="panel">
+  <table>
+    <thead>
+      <tr>
+        <th>{{ t(loc, 'accounts.code') }}</th>
+        <th>{{ t(loc, 'accounts.name') }}</th>
+        <th>{{ t(loc, 'accounts.kind') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for a in accounts %}
+      <tr>
+        <td><a href="/accounts/{{ a.code }}">{{ a.code }}</a></td>
+        <td>{{ account_name(a, loc) }}</td>
+        <td>{{ t(loc, 'kind.' + a.kind) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

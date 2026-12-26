@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="{{ loc }}">
+<head>
+  <meta charset="utf-8">
+  <title>{{ t(loc, 'doc.' + doc.doc_type) }} {{ doc.number }}</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="print-body">
+  <article class="print-sheet">
+    <p class="print-hint">{{ t(loc, 'print.hint') }} · <a href="/documents/{{ doc.id }}">{{ t(loc, 'doc.open') }}</a></p>
+    <header class="print-head">
+      <div>
+        <h1>{{ t(loc, 'doc.' + doc.doc_type) }} № {{ doc.number }}</h1>
+        <p>{{ doc.doc_date.strftime('%d.%m.%Y') }}</p>
+      </div>
+      <div class="print-org">
+        <strong>{{ org_name(org, loc) }}</strong>
+        <div>{{ t(loc, 'print.inn') }} {{ org.inn }}</div>
+        <div>{{ org.address }}</div>
+      </div>
+    </header>
+    <section class="print-parties">
+      <div>
+        <span>{{ t(loc, 'print.seller' if doc.doc_type != 'purchase' else 'print.buyer') }}</span>
+        <b>{{ org_name(org, loc) }}</b>
+        <div>{{ t(loc, 'print.inn') }} {{ org.inn }}</div>
+      </div>
+      <div>
+        <span>{{ t(loc, 'print.buyer' if doc.doc_type != 'purchase' else 'print.seller') }}</span>
+        <b>{{ doc.counterparty.name if doc.counterparty else '—' }}</b>
+        {% if doc.counterparty and doc.counterparty.inn %}
+        <div>{{ t(loc, 'print.inn') }} {{ doc.counterparty.inn }}</div>
+        {% endif %}
+      </div>
+    </section>
+    {% if line_rows %}
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>{{ t(loc, 'doc.item') }}</th>
+          <th>{{ t(loc, 'doc.unit') }}</th>
+          <th class="num">{{ t(loc, 'doc.qty') }}</th>
+          <th class="num">{{ t(loc, 'doc.price') }}</th>
+          <th class="num">{{ t(loc, 'print.vat_sum') }}</th>
+          <th class="num">{{ t(loc, 'doc.amount') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in line_rows %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td>{% if row.line.nomenclature %}{{ item_name(row.line.nomenclature, loc) }}{% endif %}</td>
+          <td>{% if row.line.nomenclature %}{{ row.line.nomenclature.unit }}{% endif %}</td>
+          <td class="num">{{ qty(row.line.qty) }}</td>
+          <td class="num">{{ money(row.line.price_tiyin, loc) }}</td>
+          <td class="num">{{ money(row.vat, loc) }}</td>
+          <td class="num">{{ money(row.line.amount_tiyin, loc) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+    <table class="print-totals">
+      <tr><td>{{ t(loc, 'print.net') }}</td><td class="num">{{ money(net_total, loc) }}</td></tr>
+      <tr><td>{{ t(loc, 'print.vat_sum') }}</td><td class="num">{{ money(vat_total, loc) }}</td></tr>
+      <tr><th>{{ t(loc, 'print.gross') }}</th><th class="num">{{ money(doc.amount_tiyin, loc) }}</th></tr>
+    </table>
+    {% if doc.comment %}<p>{{ t(loc, 'doc.comment') }}: {{ doc.comment }}</p>{% endif %}
+    <footer class="print-signs">
+      <div>{{ t(loc, 'print.sign_ours') }} ________________</div>
+      <div>{{ t(loc, 'print.sign_theirs') }} ________________</div>
+    </footer>
+  </article>
+</body>
+</html>

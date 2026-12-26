@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="{{ loc }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ t(loc, 'app.title') }}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css?v=20261226-sp1">
+</head>
+<body>
+  <aside class="rail">
+    <a class="brand" href="/">
+      <span class="mark">SP</span>
+      <span>
+        <strong>{{ t(loc, 'app.title') }}</strong>
+        <small>{{ t(loc, 'app.tagline') }}</small>
+      </span>
+    </a>
+    <nav>
+      <a href="/" class="{% if request.url.path == '/' %}on{% endif %}">{{ t(loc, 'nav.dashboard') }}</a>
+      <a href="/documents" class="{% if request.url.path.startswith('/documents') %}on{% endif %}">{{ t(loc, 'nav.journal') }}</a>
+      <a href="/reports/osv" class="{% if '/osv' in request.url.path %}on{% endif %}">{{ t(loc, 'nav.osv') }}</a>
+      <a href="/reports/stock" class="{% if '/stock' in request.url.path %}on{% endif %}">{{ t(loc, 'nav.stock') }}</a>
+      <a href="/accounts" class="{% if request.url.path.startswith('/accounts') %}on{% endif %}">{{ t(loc, 'nav.accounts') }}</a>
+      <a href="/counterparties" class="{% if request.url.path.startswith('/counterparties') %}on{% endif %}">{{ t(loc, 'nav.counterparties') }}</a>
+      <a href="/goods" class="{% if request.url.path.startswith('/goods') %}on{% endif %}">{{ t(loc, 'nav.goods') }}</a>
+      <a href="/fuel" class="{% if request.url.path.startswith('/fuel') %}on{% endif %}">{{ t(loc, 'nav.fuel') }}</a>
+      <a href="/employees" class="{% if request.url.path.startswith('/employees') %}on{% endif %}">{{ t(loc, 'nav.employees') }}</a>
+      <a href="/payroll" class="{% if request.url.path.startswith('/payroll') %}on{% endif %}">{{ t(loc, 'nav.payroll') }}</a>
+      <a href="/reports/day" class="{% if request.url.path.startswith('/reports/day') %}on{% endif %}">{{ t(loc, 'nav.daily') }}</a>
+      <a href="/settings" class="{% if request.url.path.startswith('/settings') %}on{% endif %}">{{ t(loc, 'nav.settings') }}</a>
+      {% if user and user.role in ['admin', 'chief'] %}<a href="/audit" class="{% if request.url.path.startswith('/audit') %}on{% endif %}">{{ t(loc, 'nav.audit') }}</a>{% endif %}
+      {% if user and user.role in ['admin', 'chief'] %}<a href="/users" class="{% if request.url.path.startswith('/users') %}on{% endif %}">{{ t(loc, 'nav.users') }}</a>{% endif %}
+    </nav>
+    <div class="rail-foot">
+      <div class="langs">
+        {% for code in locales %}
+          <a href="/locale/{{ code }}" class="{% if loc == code %}on{% endif %}">{{ t(loc, 'lang.' + code) }}</a>
+        {% endfor %}
+      </div>
+      {% if user %}
+      <form method="post" action="/logout"><button type="submit">{{ t(loc, 'nav.logout') }}</button></form>
+      {% endif %}
+    </div>
+  </aside>
+  <main>
+    <header class="top">
+      <div>
+        <h1>{% block heading %}{{ t(loc, 'app.title') }}{% endblock %}</h1>
+        {% if org %}<p class="muted">{{ org_name(org, loc) }} · ИНН {{ org.inn }}</p>{% endif %}
+      </div>
+      <div class="top-actions">
+        <button class="btn shortcut-button" id="shortcut-help" type="button" title="F1">⌨ {{ t(loc, 'help.shortcuts') }}</button>
+        {% block actions %}
+        <details class="menu">
+          <summary class="btn primary">{{ t(loc, 'nav.new_doc') }}</summary>
+          <div class="menu-list">
+            {% for dt in doc_types %}
+            <a href="/documents/new/{{ dt }}">{{ t(loc, 'doc.' + dt) }}</a>
+            {% endfor %}
+          </div>
+        </details>
+        {% endblock %}
+      </div>
+    </header>
+    {% if flash %}<div class="toast ok">{{ t(loc, flash) }}</div>{% endif %}
+    {% if error %}<div class="toast bad">{{ t(loc, error) }}</div>{% endif %}
+    {% block body %}{% endblock %}
+  </main>
+  <dialog id="shortcuts-dialog" class="shortcuts-dialog">
+    <div class="shortcuts-head">
+      <div>
+        <p class="eyebrow">Soloist Project</p>
+        <h2>{{ t(loc, 'help.shortcuts') }}</h2>
+      </div>
+      <button class="icon-button" id="shortcut-close" type="button" aria-label="{{ t(loc, 'help.close') }}">×</button>
+    </div>
+    <div class="shortcut-list">
+      <div><kbd>F1</kbd><span>{{ t(loc, 'help.open') }}</span></div>
+      <div><kbd>Ctrl</kbd><b>+</b><kbd>Enter</kbd><span>{{ t(loc, 'help.post') }}</span></div>
+      <div><kbd>Ctrl</kbd><b>+</b><kbd>S</kbd><span>{{ t(loc, 'help.save') }}</span></div>
+      <div><kbd>Ctrl</kbd><b>+</b><kbd>K</kbd><span>{{ t(loc, 'help.search') }}</span></div>
+      <div><kbd>Ctrl</kbd><b>+</b><kbd>N</kbd><span>{{ t(loc, 'help.new') }}</span></div>
+      <div><kbd>Alt</kbd><b>+</b><kbd>1</kbd><span>{{ t(loc, 'help.dashboard') }}</span></div>
+      <div><kbd>Alt</kbd><b>+</b><kbd>2</kbd><span>{{ t(loc, 'help.journal') }}</span></div>
+      <div><kbd>Alt</kbd><b>+</b><kbd>3</kbd><span>{{ t(loc, 'help.goods') }}</span></div>
+      <div><kbd>Alt</kbd><b>+</b><kbd>4</kbd><span>{{ t(loc, 'help.counterparties') }}</span></div>
+      <div><kbd>Esc</kbd><span>{{ t(loc, 'help.close') }}</span></div>
+    </div>
+  </dialog>
+  <script src="/static/app.js?v=20261226-manual-price"></script>
+</body>
+</html>

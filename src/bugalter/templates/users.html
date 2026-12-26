@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block heading %}{{ t(loc, 'users.title') }}{% endblock %}
+{% block body %}
+<section class="split">
+  <div class="panel"><table><thead><tr><th>{{ t(loc, 'users.name') }}</th><th>{{ t(loc, 'users.login') }}</th><th>{{ t(loc, 'users.role') }}</th><th>{{ t(loc, 'users.status') }}</th></tr></thead><tbody>
+  {% for u in users %}<tr><td>{{ u.full_name }}</td><td>{{ u.username }}</td><td>{{ t(loc, 'role.' + u.role) }}</td><td>{{ '✓' if u.is_active else '—' }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  <form class="panel form" method="post"><label>{{ t(loc, 'users.name') }}<input name="full_name" required></label><label>{{ t(loc, 'users.login') }}<input name="username" required></label><label>{{ t(loc, 'auth.password') }}<input name="password" type="password" minlength="8" required></label><label>{{ t(loc, 'users.role') }}<select name="role"><option value="operator">{{ t(loc, 'role.operator') }}</option><option value="accountant">{{ t(loc, 'role.accountant') }}</option><option value="admin">{{ t(loc, 'role.admin') }}</option></select></label><button class="btn primary" type="submit">{{ t(loc, 'btn.create') }}</button></form>
+</section>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block heading %}{{ t(loc, 'cp.title') }}{% endblock %}
+{% block body %}
+<section class="split">
+  <div class="panel">
+    <form class="searchbar" method="get">
+      <input name="q" value="{{ search }}" placeholder="{{ t(loc, 'cp.search_placeholder') }}" autocomplete="off">
+      <button class="btn" type="submit">{{ t(loc, 'cp.search') }}</button>
+      {% if search %}<a class="btn" href="/counterparties">{{ t(loc, 'cp.reset') }}</a>{% endif %}
+    </form>
+    <table>
+      <thead>
+        <tr>
+          <th>{{ t(loc, 'cp.name') }}</th>
+          <th>{{ t(loc, 'cp.inn') }}</th>
+          <th>{{ t(loc, 'cp.kind') }}</th>
+          <th>{{ t(loc, 'cp.phone') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.name }}</td>
+          <td>{{ r.inn }}</td>
+          <td>{{ t(loc, 'cp.' + r.kind) }}</td>
+          <td>{{ r.phone }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <form class="panel form" method="post">
+    <label>{{ t(loc, 'cp.name') }}<input name="name" required autofocus></label>
+    <label>{{ t(loc, 'cp.inn') }}<input name="inn" inputmode="numeric" placeholder="9 или 14 цифр"></label>
+    <label>{{ t(loc, 'cp.kind') }}
+      <select name="kind">
+        <option value="both">{{ t(loc, 'cp.both') }}</option>
+        <option value="customer">{{ t(loc, 'cp.customer') }}</option>
+        <option value="supplier">{{ t(loc, 'cp.supplier') }}</option>
+      </select>
+    </label>
+    <label>{{ t(loc, 'cp.phone') }}<input name="phone"></label>
+    <button class="btn primary" type="submit">{{ t(loc, 'btn.create') }}</button>
+  </form>
+</section>
+{% endblock %}

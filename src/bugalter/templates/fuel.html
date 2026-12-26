@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block heading %}{{ t(loc, 'fuel.title') }}{% endblock %}
+{% block body %}
+<section class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <div><h2>{{ t(loc, 'fuel.history') }}</h2><p class="muted">{{ t(loc, 'fuel.hint') }}</p></div>
+    </div>
+    {% if not receipts %}
+      <p class="empty">{{ t(loc, 'fuel.empty') }}</p>
+    {% else %}
+    <table>
+      <thead><tr>
+        <th>{{ t(loc, 'fuel.date') }}</th><th>{{ t(loc, 'fuel.vehicle') }}</th><th>{{ t(loc, 'fuel.station') }}</th>
+        <th>{{ t(loc, 'fuel.type') }}</th><th class="num">{{ t(loc, 'fuel.liters') }}</th>
+        <th class="num">{{ t(loc, 'fuel.total') }}</th><th>{{ t(loc, 'doc.status') }}</th>
+      </tr></thead>
+      <tbody>
+      {% for r in receipts %}
+        <tr>
+          <td>{{ r.receipt_date.strftime('%d.%m.%Y') }}</td>
+          <td>{{ r.vehicle }}{% if r.odometer %}<small class="muted"> · {{ r.odometer }} км</small>{% endif %}</td>
+          <td>{{ r.station or '—' }}{% if r.receipt_number %}<small class="muted"> · №{{ r.receipt_number }}</small>{% endif %}</td>
+          <td>{{ r.fuel_type }}</td>
+          <td class="num">{{ '%.3f'|format(r.liters_milli / 1000) }} л</td>
+          <td class="num">{{ money(r.total_tiyin, loc) }}</td>
+          <td><a href="/documents/{{ r.document_id }}"><span class="pill {{ r.document.status }}">{{ t(loc, 'doc.' + r.document.status) }}</span></a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+
+  <form class="panel form" method="post">
+    <h2>{{ t(loc, 'fuel.add') }}</h2>
+    <label>{{ t(loc, 'fuel.date') }}<input type="date" name="receipt_date" value="{{ today }}" required></label>
+    <label>{{ t(loc, 'fuel.vehicle') }}<input name="vehicle" placeholder="Например: Chevrolet Cobalt, 01 A 123 BC" required></label>
+    <label>{{ t(loc, 'fuel.station') }}<input name="station" placeholder="Название АЗС"></label>
+    <label>{{ t(loc, 'fuel.receipt_number') }}<input name="receipt_number" placeholder="Номер чека"></label>
+    <label>{{ t(loc, 'fuel.type') }}
+      <select name="fuel_type"><option>АИ-92</option><option>АИ-95</option><option>Дизель</option><option>Газ</option><option>Электро</option></select>
+    </label>
+    <div class="grid-3">
+      <label>{{ t(loc, 'fuel.liters') }}<input name="liters" inputmode="decimal" placeholder="40.000" required></label>
+      <label>{{ t(loc, 'fuel.price') }}<input name="price" inputmode="decimal" placeholder="12 000.00" required></label>
+      <label>{{ t(loc, 'fuel.odometer') }}<input name="odometer" inputmode="numeric" placeholder="км"></label>
+    </div>
+    <label>{{ t(loc, 'fuel.note') }}<input name="note" placeholder="Цель поездки или дополнительное основание"></label>
+    <button class="btn primary" type="submit">{{ t(loc, 'fuel.save') }}</button>
+  </form>
+</section>
+{% endblock %}

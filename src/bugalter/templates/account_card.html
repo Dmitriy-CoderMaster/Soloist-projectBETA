@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block heading %}{{ t(loc, 'card.title', code=account.code) }}{% endblock %}
+{% block body %}
+<p class="muted">{{ account_name(account, loc) }} · {{ t(loc, 'doc.dt') }} {{ money(debit, loc) }} · {{ t(loc, 'doc.ct') }} {{ money(credit, loc) }}</p>
+<section class="panel">
+  <table>
+    <thead>
+      <tr>
+        <th>{{ t(loc, 'doc.date') }}</th>
+        <th>{{ t(loc, 'doc.number') }}</th>
+        <th>{{ t(loc, 'doc.dt') }}</th>
+        <th>{{ t(loc, 'doc.ct') }}</th>
+        <th class="num">{{ t(loc, 'doc.amount') }}</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for e in entries %}
+      <tr>
+        <td>{{ e.document.doc_date.strftime('%d.%m.%Y') }}</td>
+        <td><a href="/documents/{{ e.document.id }}">{{ e.document.number }}</a></td>
+        <td>{{ e.debit.code }}</td>
+        <td>{{ e.credit.code }}</td>
+        <td class="num">{{ money(e.amount_tiyin, loc) }}</td>
+        <td>{{ e.memo }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

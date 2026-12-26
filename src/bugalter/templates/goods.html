@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block heading %}{{ t(loc, 'goods.title') }}{% endblock %}
+{% block body %}
+<section class="split">
+  <div class="panel">
+    <table>
+      <thead>
+        <tr>
+          <th>{{ t(loc, 'goods.sku') }}</th>
+          <th>{{ t(loc, 'accounts.name') }}</th>
+          <th>{{ t(loc, 'goods.unit') }}</th>
+          <th class="num">{{ t(loc, 'goods.stock') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.sku }}</td>
+          <td>{{ item_name(r, loc) }}</td>
+          <td>{{ r.unit }}</td>
+          <td class="num">{{ qty(stock.get(r.id, 0)) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <form class="panel form" method="post">
+    <label>{{ t(loc, 'goods.sku') }}<input name="sku"></label>
+    <label>{{ t(loc, 'lang.ru') }}<input name="name_ru" required></label>
+    <label>{{ t(loc, 'lang.uz') }}<input name="name_uz"></label>
+    <label>{{ t(loc, 'lang.uz-Cyrl') }}<input name="name_uz_cyrl"></label>
+    <label>{{ t(loc, 'goods.unit') }}<input name="unit" value="шт"></label>
+    <button class="btn primary" type="submit">{{ t(loc, 'btn.create') }}</button>
+  </form>
+</section>
+{% endblock %}

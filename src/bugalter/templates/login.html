@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="{{ loc }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ t(loc, 'auth.login') }} · {{ t(loc, 'app.title') }}</title>
+  <link rel="stylesheet" href="/static/app.css?v=20261226-sp1">
+</head>
+<body class="login-body">
+  <form class="login-card" method="post" action="/login">
+    <div class="brand">
+      <span class="mark">SP</span>
+      <div>
+        <strong>{{ t(loc, 'app.title') }}</strong>
+        <small>{{ t(loc, 'app.tagline') }}</small>
+      </div>
+    </div>
+    <div class="langs">
+      {% for code in locales %}
+        <a href="/locale/{{ code }}" class="{% if loc == code %}on{% endif %}">{{ t(loc, 'lang.' + code) }}</a>
+      {% endfor %}
+    </div>
+    {% if error %}<div class="toast bad">{{ t(loc, error) }}</div>{% endif %}
+    <label>{{ t(loc, 'auth.username') }}<input name="username" autofocus autocomplete="username" placeholder="admin"></label>
+    <label>{{ t(loc, 'auth.password') }}<input name="password" type="password" autocomplete="current-password"></label>
+    <button class="btn primary" type="submit">{{ t(loc, 'auth.submit') }}</button>
+    <p class="muted">{{ t(loc, 'auth.hint') }}</p>
+  </form>
+</body>
+</html>

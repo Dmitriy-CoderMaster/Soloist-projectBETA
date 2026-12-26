@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block heading %}{{ t(loc, 'osv.title') }}{% endblock %}
+{% block actions %}<a class="btn" href="/reports/osv.xlsx?date_from={{ date_from }}&date_to={{ date_to }}">Excel .xlsx</a>{% endblock %}
+{% block body %}
+<form class="filters" method="get">
+  <label>{{ t(loc, 'osv.from') }} <input type="date" name="date_from" value="{{ date_from }}"></label>
+  <label>{{ t(loc, 'osv.to') }} <input type="date" name="date_to" value="{{ date_to }}"></label>
+  <button class="btn primary" type="submit">{{ t(loc, 'osv.show') }}</button>
+</form>
+<section class="panel">
+  <table>
+    <thead>
+      <tr>
+        <th>{{ t(loc, 'accounts.code') }}</th>
+        <th>{{ t(loc, 'accounts.name') }}</th>
+        <th class="num">{{ t(loc, 'osv.turn_dt') }}</th>
+        <th class="num">{{ t(loc, 'osv.turn_ct') }}</th>
+        <th class="num">{{ t(loc, 'osv.saldo_dt') }}</th>
+        <th class="num">{{ t(loc, 'osv.saldo_ct') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td><a href="/accounts/{{ r.account.code }}">{{ r.account.code }}</a></td>
+        <td>{{ account_name(r.account, loc) }}</td>
+        <td class="num">{{ money(r.dt, loc) }}</td>
+        <td class="num">{{ money(r.ct, loc) }}</td>
+        <td class="num">{{ money(r.saldo_dt, loc) }}</td>
+        <td class="num">{{ money(r.saldo_ct, loc) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <th colspan="2">{{ t(loc, 'osv.total') }}</th>
+        <th class="num">{{ money(tot_dt, loc) }}</th>
+        <th class="num">{{ money(tot_ct, loc) }}</th>
+        <th></th><th></th>
+      </tr>
+    </tfoot>
+  </table>
+</section>
+{% endblock %}

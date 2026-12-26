@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block heading %}{{ t(loc, 'settings.title') }}{% endblock %}
+{% block body %}
+<form class="panel form narrow" method="post">
+  <label>{{ t(loc, 'lang.ru') }}<input name="name_ru" value="{{ org.name_ru }}" required></label>
+  <label>{{ t(loc, 'lang.uz') }}<input name="name_uz" value="{{ org.name_uz }}"></label>
+  <label>{{ t(loc, 'lang.uz-Cyrl') }}<input name="name_uz_cyrl" value="{{ org.name_uz_cyrl }}"></label>
+  <label>{{ t(loc, 'cp.inn') }}<input name="inn" value="{{ org.inn }}"></label>
+  <label>{{ t(loc, 'settings.address') }}<input name="address" value="{{ org.address }}"></label>
+  <label class="check"><input type="checkbox" name="vat_payer" {% if org.vat_payer %}checked{% endif %}> {{ t(loc, 'settings.vat') }}</label>
+  <button class="btn primary" type="submit">{{ t(loc, 'btn.save') }}</button>
+</form>
+{% endblock %}

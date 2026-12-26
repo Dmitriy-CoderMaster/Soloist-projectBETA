@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block heading %}{{ t(loc, 'audit.title') }}{% endblock %}
+{% block body %}
+<section class="panel">
+  <h2>{{ t(loc, 'audit.expenses') }}</h2>
+  <form class="filters" method="get">
+    <label>{{ t(loc, 'doc.date') }} <input type="date" name="date_from" value="{{ date_from }}"></label>
+    <label>{{ t(loc, 'osv.to') }} <input type="date" name="date_to" value="{{ date_to }}"></label>
+    <label>{{ t(loc, 'audit.user') }}
+      <select name="user_id"><option value="">—</option>{% for u in users %}<option value="{{ u.id }}" {% if selected_user == u.id %}selected{% endif %}>{{ u.full_name }} ({{ u.username }})</option>{% endfor %}</select>
+    </label>
+    <button class="btn primary" type="submit">{{ t(loc, 'osv.show') }}</button>
+  </form>
+  <table>
+    <thead><tr><th>{{ t(loc, 'audit.date') }}</th><th>{{ t(loc, 'audit.user') }}</th><th>{{ t(loc, 'audit.action') }}</th><th>{{ t(loc, 'audit.entity') }}</th><th>{{ t(loc, 'audit.ip') }}</th><th>{{ t(loc, 'doc.comment') }}</th></tr></thead>
+    <tbody>
+    {% for row in expenses %}
+      <tr><td>{{ row.doc_date.strftime('%d.%m.%Y') }}</td><td>{{ row.posted_by.full_name if row.posted_by else '—' }}</td><td><span class="pill posted">{{ t(loc, 'doc.posted') }}</span></td><td>{{ row.number }}</td><td>{{ row.posted_by.username if row.posted_by else '—' }}</td><td>{{ row.comment }}</td></tr>
+    {% else %}<tr><td colspan="6" class="empty">{{ t(loc, 'audit.no_data') }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+<section class="panel">
+  <h2>{{ t(loc, 'audit.title') }}</h2>
+  <table><thead><tr><th>{{ t(loc, 'audit.date') }}</th><th>{{ t(loc, 'audit.user') }}</th><th>{{ t(loc, 'audit.action') }}</th><th>{{ t(loc, 'audit.entity') }}</th><th>{{ t(loc, 'audit.ip') }}</th></tr></thead>
+  <tbody>{% for row in logs %}<tr><td>{{ row.created_at.strftime('%d.%m.%Y %H:%M') }}</td><td>{{ row.user.full_name if row.user else '—' }}</td><td>{{ row.action }}</td><td>{{ row.entity_type }} #{{ row.entity_id or '—' }}</td><td>{{ row.ip_address }}</td></tr>{% else %}<tr><td colspan="5" class="empty">{{ t(loc, 'audit.no_data') }}</td></tr>{% endfor %}</tbody></table>
+</section>
+{% endblock %}

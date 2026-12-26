@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block heading %}{{ t(loc, 'nav.journal') }}{% endblock %}
+{% block body %}
+<section class="panel">
+  {% if not docs %}
+    <p class="empty">{{ t(loc, 'dash.empty') }}</p>
+  {% else %}
+  <table>
+    <thead>
+      <tr>
+        <th>{{ t(loc, 'doc.date') }}</th>
+        <th>{{ t(loc, 'doc.number') }}</th>
+        <th></th>
+        <th>{{ t(loc, 'doc.counterparty') }}</th>
+        <th class="num">{{ t(loc, 'doc.amount') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for d in docs %}
+      <tr>
+        <td>{{ d.doc_date.strftime('%d.%m.%Y') }}</td>
+        <td><a href="/documents/{{ d.id }}">{{ d.number }}</a></td>
+        <td><span class="pill {{ d.status }}">{{ t(loc, 'doc.' + d.status) }}</span> {{ t(loc, 'doc.' + d.doc_type) }}</td>
+        <td>{{ d.counterparty.name if d.counterparty else '—' }}</td>
+        <td class="num">{{ money(d.amount_tiyin, loc) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+{% endblock %}
