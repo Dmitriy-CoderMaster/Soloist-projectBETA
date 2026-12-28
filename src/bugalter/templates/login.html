@@ -8,6 +8,7 @@
 </head>
 <body class="login-body">
   <form class="login-card" method="post" action="/login">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div class="brand">
       <span class="mark">SP</span>
       <div>

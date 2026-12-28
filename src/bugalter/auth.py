@@ -30,8 +30,29 @@ def current_user(request: Request, session: Session) -> User | None:
     uid = request.session.get("user_id")
     if not uid:
         return None
-    return session.get(User, uid)
+    user = session.get(User, uid)
+    return user if user and user.is_active else None
 
 
 def session_secret() -> str:
-    return os.environ.get("BUGALTER_SECRET", "bugalter-dev-secret-change-me")
+    configured = os.environ.get("BUGALTER_SECRET")
+    if configured:
+        if len(configured) < 32:
+            raise RuntimeError("BUGALTER_SECRET must contain at least 32 characters")
+        return configured
+    if os.environ.get("BUGALTER_ENV", "").lower() == "production":
+        raise RuntimeError("BUGALTER_SECRET must be set in production")
+    return "development-" + secrets.token_urlsafe(32)
+
+
+def csrf_token(request: Request) -> str:
+    token = request.session.get("csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        request.session["csrf_token"] = token
+    return token
+
+
+def valid_csrf(request: Request, token: str | None) -> bool:
+    expected = request.session.get("csrf_token")
+    return bool(expected and token and hmac.compare_digest(str(expected), str(token)))

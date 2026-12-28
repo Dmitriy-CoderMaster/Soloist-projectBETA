@@ -3,19 +3,22 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from datetime import date, datetime, time
 from decimal import Decimal, ROUND_HALF_UP
+import os
 from pathlib import Path
 import re
+from time import monotonic
+from urllib.parse import urlsplit
 
 import uvicorn
 from fastapi import Depends, FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, joinedload
 from starlette.middleware.sessions import SessionMiddleware
 
-from bugalter.auth import current_user, hash_password, session_secret, verify_password
+from bugalter.auth import csrf_token, current_user, hash_password, session_secret, valid_csrf, verify_password
 from bugalter.audit import document_snapshot, is_admin, record
 from bugalter.db import SessionLocal, get_session, init_db
 from bugalter.i18n import LOCALES, account_name, item_name, org_name, reload_locales, t
@@ -31,6 +34,10 @@ from bugalter.docx import document as make_docx
 HERE = Path(__file__).parent
 DOC_TYPES = ("sale", "purchase", "invoice", "cash_in", "cash_out", "bank_in", "bank_out", "expense", "other_expense", "salary", "salary_payment")
 LINE_TYPES = {"sale", "purchase", "invoice"}
+ACCOUNTING_ROLES = {"admin", "chief", "accountant"}
+PAYROLL_DOC_TYPES = {"salary", "salary_payment"}
+EXPENSE_ACCOUNT_CODES = {"9410", "9430"}
+_login_failures: dict[str, list[float]] = {}
 
 
 @asynccontextmanager
@@ -44,7 +51,13 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="Soloist Project", lifespan=lifespan)
-app.add_middleware(SessionMiddleware, secret_key=session_secret(), same_site="lax")
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=session_secret(),
+    same_site="strict",
+    https_only=os.environ.get("BUGALTER_HTTPS", "0") == "1",
+    max_age=8 * 60 * 60,
+)
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 templates = Jinja2Templates(directory=str(HERE / "templates"))
 templates.env.globals.update(
@@ -76,10 +89,32 @@ def render(request: Request, name: str, session: Session, user: User | None, **c
             "org": org,
             "flash": request.session.pop("flash", None),
             "error": request.session.pop("error", None),
+            "csrf_token": csrf_token(request),
             "doc_types": DOC_TYPES,
             **ctx,
         },
     )
+
+
+@app.middleware("http")
+async def security_middleware(request: Request, call_next):
+    if request.method == "POST":
+        try:
+            form = await request.form()
+            submitted = form.get("csrf_token") or request.headers.get("x-csrf-token")
+        except Exception:
+            submitted = request.headers.get("x-csrf-token")
+        if not valid_csrf(request, str(submitted) if submitted else None):
+            return PlainTextResponse("CSRF validation failed", status_code=403)
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "same-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    if os.environ.get("BUGALTER_HTTPS", "0") == "1":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return response
 
 
 def login_redirect() -> RedirectResponse:
@@ -98,7 +133,15 @@ def require_admin(request: Request, session: Session) -> User | None:
 def require_accounting(request: Request, session: Session) -> User | None:
     """Access for sensitive HR/payroll registers."""
     user = require_user(request, session)
-    return user if user and user.role in {"admin", "chief", "accountant"} else None
+    return user if user and user.role in ACCOUNTING_ROLES else None
+
+
+def can_post(user: User, doc_type: str) -> bool:
+    return user.role in ACCOUNTING_ROLES
+
+
+def can_view_document(user: User, doc: Document) -> bool:
+    return doc.doc_type not in PAYROLL_DOC_TYPES or user.role in ACCOUNTING_ROLES
 
 
 def flash_error(request: Request, user: User | None, exc: Exception) -> None:
@@ -124,10 +167,19 @@ def login(
     password: str = Form(),
     session: Session = Depends(get_session),
 ):
+    client_ip = request.client.host if request.client else "unknown"
+    now = monotonic()
+    recent = [stamp for stamp in _login_failures.get(client_ip, []) if now - stamp < 600]
+    if len(recent) >= 8:
+        request.session["error"] = "auth.rate_limited"
+        return RedirectResponse("/login", status_code=303)
     user = session.scalar(select(User).where(User.username == username.strip()))
-    if not user or not verify_password(password, user.password_hash):
+    if not user or not user.is_active or not verify_password(password, user.password_hash):
+        recent.append(now)
+        _login_failures[client_ip] = recent
         request.session["error"] = "auth.error"
         return RedirectResponse("/login", status_code=303)
+    _login_failures.pop(client_ip, None)
     request.session["user_id"] = user.id
     request.session["locale"] = user.locale
     record(session, request, user, "login", "user", user.id, new_value={"username": user.username})
@@ -150,7 +202,13 @@ def set_locale(code: str, request: Request, session: Session = Depends(get_sessi
     if user:
         user.locale = code
         session.commit()
-    return RedirectResponse(request.headers.get("referer") or "/", status_code=303)
+    referer = urlsplit(request.headers.get("referer") or "")
+    target = referer.path or "/"
+    if referer.netloc and referer.netloc != request.url.netloc:
+        target = "/"
+    if referer.query:
+        target += "?" + referer.query
+    return RedirectResponse(target, status_code=303)
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -234,7 +292,11 @@ def create_counterparty(
     if normalized_inn and len(normalized_inn) not in {9, 14}:
         request.session["error"] = "error.inn_format"
         return RedirectResponse("/counterparties", status_code=303)
-    session.add(Counterparty(name=name.strip(), inn=normalized_inn, kind=kind, phone=phone.strip()))
+    counterparty = Counterparty(name=name.strip(), inn=normalized_inn, kind=kind, phone=phone.strip())
+    session.add(counterparty)
+    session.flush()
+    record(session, request, user, "create", "counterparty", counterparty.id,
+           new_value={"name": counterparty.name, "inn": counterparty.inn, "kind": counterparty.kind})
     session.commit()
     request.session["flash"] = "flash.created"
     return RedirectResponse("/counterparties", status_code=303)
@@ -264,8 +326,7 @@ def create_good(
     if not user:
         return login_redirect()
     ru = name_ru.strip()
-    session.add(
-        Nomenclature(
+    item = Nomenclature(
             sku=sku.strip(),
             name_ru=ru,
             name_uz=name_uz.strip() or ru,
@@ -273,7 +334,10 @@ def create_good(
             unit=unit.strip() or "шт",
             sale_price_tiyin=parse_money(price),
         )
-    )
+    session.add(item)
+    session.flush()
+    record(session, request, user, "create", "nomenclature", item.id,
+           new_value={"name_ru": item.name_ru, "sku": item.sku, "unit": item.unit})
     session.commit()
     request.session["flash"] = "flash.created"
     return RedirectResponse("/goods", status_code=303)
@@ -324,6 +388,9 @@ def quick_create_article(
     name = name_ru.strip()
     if not name:
         return JSONResponse({"error": "name_required"}, status_code=400)
+    normalized_account = account_code.strip() or "9410"
+    if normalized_account not in EXPENSE_ACCOUNT_CODES:
+        return JSONResponse({"error": "invalid_expense_account"}, status_code=400)
     normalized = (code.strip().upper().replace(" ", "_") or "EXPENSE")
     base = normalized
     suffix = 2
@@ -332,7 +399,7 @@ def quick_create_article(
         suffix += 1
     article = CashFlowArticle(code=normalized, name_ru=name, name_uz=name_uz.strip() or name,
                               name_uz_cyrl=name_uz_cyrl.strip() or name,
-                              account_code=account_code.strip() or "9410")
+                              account_code=normalized_account)
     session.add(article)
     session.flush()
     record(session, request, user, "create", "cash_flow_article", article.id, new_value={"code": article.code, "name_ru": article.name_ru})
@@ -445,8 +512,16 @@ def create_employee(
     if not name:
         request.session["error"] = "error.employee_name"
         return RedirectResponse("/employees", status_code=303)
-    hired = datetime.strptime(hire_date, "%Y-%m-%d").date() if hire_date else None
-    employee = Employee(full_name=name, position=position.strip(), phone=phone.strip(), pinfl=pinfl.strip(), hire_date=hired, salary_tiyin=parse_money(salary))
+    try:
+        hired = datetime.strptime(hire_date, "%Y-%m-%d").date() if hire_date else None
+        salary_tiyin = parse_money(salary)
+    except (TypeError, ValueError):
+        request.session["error"] = "error.employee_numbers"
+        return RedirectResponse("/employees", status_code=303)
+    if salary_tiyin < 0:
+        request.session["error"] = "error.employee_numbers"
+        return RedirectResponse("/employees", status_code=303)
+    employee = Employee(full_name=name, position=position.strip(), phone=phone.strip(), pinfl=pinfl.strip(), hire_date=hired, salary_tiyin=salary_tiyin)
     session.add(employee)
     session.flush()
     record(session, request, user, "create", "employee", employee.id, new_value={"full_name": name, "position": position.strip()})
@@ -481,12 +556,19 @@ def accrue_payroll(
     if not employee or employee.status != "active":
         request.session["error"] = "error.no_employee"
         return RedirectResponse("/payroll", status_code=303)
-    period_date = datetime.strptime(period, "%Y-%m").date().replace(day=1)
+    try:
+        period_date = datetime.strptime(period, "%Y-%m").date().replace(day=1)
+        bonus_tiyin = parse_money(bonus)
+        deduction_tiyin = parse_money(deduction)
+    except (TypeError, ValueError):
+        request.session["error"] = "error.payroll_numbers"
+        return RedirectResponse("/payroll", status_code=303)
     if session.scalar(select(PayrollAccrual).where(PayrollAccrual.employee_id == employee.id, PayrollAccrual.period == period_date)):
         request.session["error"] = "error.payroll_exists"
         return RedirectResponse("/payroll", status_code=303)
-    bonus_tiyin = parse_money(bonus)
-    deduction_tiyin = parse_money(deduction)
+    if bonus_tiyin < 0 or deduction_tiyin < 0 or employee.salary_tiyin < 0:
+        request.session["error"] = "error.payroll_numbers"
+        return RedirectResponse("/payroll", status_code=303)
     net_tiyin = employee.salary_tiyin + bonus_tiyin - deduction_tiyin
     if net_tiyin <= 0:
         request.session["error"] = "error.payroll_amount"
@@ -664,6 +746,10 @@ async def create_document(doc_type: str, request: Request, session: Session = De
     if doc_type not in DOC_TYPES:
         return RedirectResponse("/documents", status_code=303)
     form = await request.form()
+    action = str(form.get("action") or "save")
+    if action == "post" and not can_post(user, doc_type):
+        request.session["error"] = "error.post_role"
+        return RedirectResponse("/documents", status_code=303)
     doc = Document(doc_type=doc_type, number=next_number(session, doc_type), status="draft")
     doc.created_by_id = user.id
     _bind_header(
@@ -687,7 +773,7 @@ async def create_document(doc_type: str, request: Request, session: Session = De
     session.add(doc)
     session.commit()
     record(session, request, user, "create", "document", doc.id, new_value=document_snapshot(doc))
-    if form.get("action") == "post":
+    if action == "post":
         try:
             post(session, doc, user=user)
             record(session, request, user, "post", "document", doc.id, new_value=document_snapshot(doc))
@@ -720,6 +806,9 @@ def view_document(doc_id: int, request: Request, session: Session = Depends(get_
     )
     if not doc:
         return RedirectResponse("/documents", status_code=303)
+    if not can_view_document(user, doc):
+        request.session["error"] = "error.payroll_access"
+        return RedirectResponse("/documents", status_code=303)
     return render(
         request,
         "document_form.html",
@@ -741,8 +830,14 @@ async def save_document(doc_id: int, request: Request, session: Session = Depend
     doc = session.get(Document, doc_id)
     if not doc:
         return RedirectResponse("/documents", status_code=303)
+    if doc.created_by_id != user.id and user.role not in ACCOUNTING_ROLES:
+        request.session["error"] = "error.document_access"
+        return RedirectResponse(f"/documents/{doc.id}", status_code=303)
     form = await request.form()
     action = str(form.get("action") or "save")
+    if action == "post" and not can_post(user, doc.doc_type):
+        request.session["error"] = "error.post_role"
+        return RedirectResponse(f"/documents/{doc.id}", status_code=303)
     if action == "unpost":
         if not is_admin(user):
             request.session["error"] = "error.admin_only"
@@ -861,6 +956,9 @@ def print_document(doc_id: int, request: Request, session: Session = Depends(get
     )
     if not doc:
         return RedirectResponse("/documents", status_code=303)
+    if not can_view_document(user, doc):
+        request.session["error"] = "error.payroll_access"
+        return RedirectResponse("/documents", status_code=303)
     loc = locale_of(user, request)
     net_total = vat_total = 0
     line_rows = []
@@ -890,22 +988,66 @@ def audit_page(
     date_from: str | None = None,
     date_to: str | None = None,
     user_id: int | None = None,
+    status: str | None = None,
+    doc_type: str | None = None,
+    amount_from: str | None = None,
+    amount_to: str | None = None,
     session: Session = Depends(get_session),
 ):
     user = require_admin(request, session)
     if not user:
         return login_redirect()
-    d_from = datetime.strptime(date_from, "%Y-%m-%d").date() if date_from else date(date.today().year, 1, 1)
-    d_to = datetime.strptime(date_to, "%Y-%m-%d").date() if date_to else date.today()
-    expense_filters = [Document.doc_type.in_(["cash_out", "bank_out", "expense", "other_expense"]), Document.status == "posted", Document.doc_date >= d_from, Document.doc_date <= d_to]
+    try:
+        d_from = datetime.strptime(date_from, "%Y-%m-%d").date() if date_from else date(date.today().year, 1, 1)
+        d_to = datetime.strptime(date_to, "%Y-%m-%d").date() if date_to else date.today()
+        amount_from_tiyin = parse_money(amount_from) if amount_from else None
+        amount_to_tiyin = parse_money(amount_to) if amount_to else None
+    except (TypeError, ValueError):
+        request.session["error"] = "error.audit_filter"
+        return RedirectResponse("/audit", status_code=303)
+    expense_filters = [
+        Document.doc_type.in_(["cash_out", "bank_out", "expense", "other_expense"]),
+        Document.doc_date >= d_from,
+        Document.doc_date <= d_to,
+    ]
+    if status in {"draft", "posted"}:
+        expense_filters.append(Document.status == status)
+    if doc_type in {"cash_out", "bank_out", "expense", "other_expense"}:
+        expense_filters.append(Document.doc_type == doc_type)
     if user_id:
-        expense_filters.append(Document.posted_by_id == user_id)
+        expense_filters.append(Document.created_by_id == user_id)
+    if amount_from_tiyin is not None:
+        expense_filters.append(Document.amount_tiyin >= amount_from_tiyin)
+    if amount_to_tiyin is not None:
+        expense_filters.append(Document.amount_tiyin <= amount_to_tiyin)
     expenses = session.scalars(
-        select(Document).options(joinedload(Document.posted_by)).where(*expense_filters).order_by(Document.doc_date.desc(), Document.id.desc())
+        select(Document)
+        .options(joinedload(Document.created_by), joinedload(Document.posted_by), joinedload(Document.article))
+        .where(*expense_filters)
+        .order_by(Document.doc_date.desc(), Document.id.desc())
     ).unique().all()
     logs = session.scalars(select(AuditLog).options(joinedload(AuditLog.user)).order_by(AuditLog.id.desc()).limit(200)).unique().all()
     users = session.scalars(select(User).where(User.is_active.is_(True)).order_by(User.full_name)).all()
-    return render(request, "audit.html", session, user, expenses=expenses, logs=logs, users=users, selected_user=user_id, date_from=d_from.isoformat(), date_to=d_to.isoformat())
+    posted_total = sum(row.amount_tiyin for row in expenses if row.status == "posted")
+    draft_total = sum(row.amount_tiyin for row in expenses if row.status == "draft")
+    return render(
+        request,
+        "audit.html",
+        session,
+        user,
+        expenses=expenses,
+        logs=logs,
+        users=users,
+        selected_user=user_id,
+        selected_status=status or "",
+        selected_doc_type=doc_type or "",
+        amount_from=amount_from or "",
+        amount_to=amount_to or "",
+        posted_total=posted_total,
+        draft_total=draft_total,
+        date_from=d_from.isoformat(),
+        date_to=d_to.isoformat(),
+    )
 
 
 @app.get("/users", response_class=HTMLResponse)
@@ -989,7 +1131,7 @@ def osv_xlsx(request: Request, date_from: str | None = None, date_to: str | None
 
 @app.get("/settings", response_class=HTMLResponse)
 def settings_page(request: Request, session: Session = Depends(get_session)):
-    user = require_user(request, session)
+    user = require_admin(request, session)
     if not user:
         return login_redirect()
     return render(request, "settings.html", session, user)
@@ -1006,20 +1148,23 @@ def save_settings(
     vat_payer: str | None = Form(None),
     session: Session = Depends(get_session),
 ):
-    user = require_user(request, session)
+    user = require_admin(request, session)
     if not user:
         return login_redirect()
     org = session.scalar(select(Organization).limit(1))
+    old = {"name_ru": org.name_ru, "name_uz": org.name_uz, "name_uz_cyrl": org.name_uz_cyrl, "inn": org.inn, "address": org.address, "vat_payer": org.vat_payer}
     org.name_ru = name_ru.strip()
     org.name_uz = name_uz.strip() or name_ru.strip()
     org.name_uz_cyrl = name_uz_cyrl.strip() or name_ru.strip()
     org.inn = inn.strip()
     org.address = address.strip()
     org.vat_payer = bool(vat_payer)
+    record(session, request, user, "update", "organization", org.id, old_value=old,
+           new_value={"name_ru": org.name_ru, "name_uz": org.name_uz, "name_uz_cyrl": org.name_uz_cyrl, "inn": org.inn, "address": org.address, "vat_payer": org.vat_payer})
     session.commit()
     request.session["flash"] = "flash.saved"
     return RedirectResponse("/settings", status_code=303)
 
 
 def run() -> None:
-    uvicorn.run("bugalter.main:app", host="127.0.0.1", port=8000, reload=True)
+    uvicorn.run("bugalter.main:app", host="127.0.0.1", port=8000, reload=False)

@@ -1,3 +1,16 @@
+const csrfValue = document.querySelector('input[name="csrf_token"]')?.value;
+if (csrfValue) {
+  document.querySelectorAll('form[method="post"]').forEach((form) => {
+    if (!form.querySelector('input[name="csrf_token"]')) {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = "csrf_token";
+      input.value = csrfValue;
+      form.appendChild(input);
+    }
+  });
+}
+
 document.addEventListener("keydown", (event) => {
   const tag = document.activeElement?.tagName;
   const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || document.activeElement?.isContentEditable;
@@ -62,6 +75,8 @@ if (addLine && tpl && tbody) {
 
 function postQuickForm(url, fields) {
   const body = new URLSearchParams();
+  const csrf = document.querySelector('input[name="csrf_token"]')?.value;
+  if (csrf) body.set("csrf_token", csrf);
   Object.entries(fields).forEach(([key, value]) => body.set(key, value || ""));
   return fetch(url, {method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded"}, body}).then(async (response) => {
     const data = await response.json();
@@ -100,6 +115,8 @@ if (quickArticle) {
     try {
       const data = await postQuickForm("/api/cash-flow-articles", {
         name_ru: document.querySelector('[name="quick_article_name_ru"]').value,
+        name_uz: document.querySelector('[name="quick_article_name_uz"]').value,
+        name_uz_cyrl: document.querySelector('[name="quick_article_name_uz_cyrl"]').value,
         code: document.querySelector('[name="quick_article_code"]').value,
         account_code: document.querySelector('[name="quick_article_account"]').value,
       });

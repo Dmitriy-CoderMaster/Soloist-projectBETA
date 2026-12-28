@@ -8,6 +8,7 @@
 {% endblock %}
 {% block body %}
 <form class="doc-form" method="post" id="doc-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <section class="panel grid-3">
     <label>{{ t(loc, 'doc.date') }}
       <input type="date" name="doc_date" value="{{ today }}" {% if doc and doc.status == 'posted' %}readonly{% endif %}>
@@ -44,9 +45,11 @@
     </label>
     {% if not doc or doc.status != 'posted' %}
     <details class="quick-add">
-      <summary class="btn">+ {{ t(loc, 'quick.article') }}</summary>
+      <summary class="btn">+ {{ t(loc, 'quick.add_save_article') }}</summary>
       <div class="quick-grid">
         <input name="quick_article_name_ru" placeholder="{{ t(loc, 'lang.ru') }}">
+        <input name="quick_article_name_uz" placeholder="{{ t(loc, 'lang.uz') }}">
+        <input name="quick_article_name_uz_cyrl" placeholder="{{ t(loc, 'lang.uz-Cyrl') }}">
         <input name="quick_article_code" placeholder="Код, например OTHER_MISC">
         <select name="quick_article_account"><option value="9410">9410 · {{ t(loc, 'quick.expense_account') }}</option><option value="9430">9430 · {{ t(loc, 'quick.admin_account') }}</option></select>
         <button type="button" class="btn" id="quick-article">{{ t(loc, 'btn.create') }}</button>

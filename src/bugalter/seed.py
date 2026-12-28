@@ -38,13 +38,22 @@ ARTICLES = [
     ("SALARY", "Заработная плата", "Ish haqi", "Иш ҳақи", "6710"),
 ]
 
-DEFAULT_ADMIN_PASSWORD = os.environ.get("BUGALTER_ADMIN_PASSWORD", "Admin@Bugalter2026#")
-DEFAULT_OPERATOR_PASSWORD = os.environ.get("BUGALTER_OPERATOR_PASSWORD", "Operator@Bugalter2026#")
+def _bootstrap_password(env_name: str) -> str | None:
+    value = os.environ.get(env_name)
+    if not value and os.environ.get("BUGALTER_ENV", "").lower() == "production":
+        raise RuntimeError(f"{env_name} must be set in production before database seeding")
+    return value
+
+
+DEFAULT_ADMIN_PASSWORD = _bootstrap_password("BUGALTER_ADMIN_PASSWORD")
+DEFAULT_OPERATOR_PASSWORD = _bootstrap_password("BUGALTER_OPERATOR_PASSWORD")
 
 
 def _ensure_default_users(session: Session) -> None:
     admin = session.scalar(select(User).where(User.username == "admin"))
     if admin is None:
+        if not DEFAULT_ADMIN_PASSWORD:
+            raise RuntimeError("Set BUGALTER_ADMIN_PASSWORD before initializing a new database")
         session.add(User(username="admin", password_hash=hash_password(DEFAULT_ADMIN_PASSWORD), full_name="Администратор", role="admin", locale="ru"))
     else:
         admin.role = "admin"
@@ -54,6 +63,8 @@ def _ensure_default_users(session: Session) -> None:
             admin.password_hash = hash_password(DEFAULT_ADMIN_PASSWORD)
     operator = session.scalar(select(User).where(User.username == "operator"))
     if operator is None:
+        if not DEFAULT_OPERATOR_PASSWORD:
+            raise RuntimeError("Set BUGALTER_OPERATOR_PASSWORD before initializing a new database")
         session.add(User(username="operator", password_hash=hash_password(DEFAULT_OPERATOR_PASSWORD), full_name="Оператор", role="operator", locale="ru"))
     session.flush()
 

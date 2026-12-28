@@ -30,6 +30,7 @@
     </table>
   </div>
   <form class="panel form" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <label>{{ t(loc, 'cp.name') }}<input name="name" required autofocus></label>
     <label>{{ t(loc, 'cp.inn') }}<input name="inn" inputmode="numeric" placeholder="9 или 14 цифр"></label>
     <label>{{ t(loc, 'cp.kind') }}

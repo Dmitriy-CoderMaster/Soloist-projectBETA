@@ -33,6 +33,7 @@
   </div>
 
   <form class="panel form" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <h2>{{ t(loc, 'fuel.add') }}</h2>
     <label>{{ t(loc, 'fuel.date') }}<input type="date" name="receipt_date" value="{{ today }}" required></label>
     <label>{{ t(loc, 'fuel.vehicle') }}<input name="vehicle" placeholder="Например: Chevrolet Cobalt, 01 A 123 BC" required></label>

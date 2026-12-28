@@ -25,6 +25,7 @@ class User(Base):
 
 class Organization(Base):
     __tablename__ = "organizations"
+    __table_args__ = (CheckConstraint("vat_bp >= 0 AND vat_bp <= 10000", name="ck_organization_vat_range"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name_uz: Mapped[str] = mapped_column(String(200))
@@ -61,6 +62,7 @@ class Counterparty(Base):
 
 class Nomenclature(Base):
     __tablename__ = "nomenclature"
+    __table_args__ = (CheckConstraint("vat_bp >= 0 AND vat_bp <= 10000", name="ck_nomenclature_vat_range"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     sku: Mapped[str] = mapped_column(String(40), default="")
@@ -118,6 +120,7 @@ class EstimateLine(Base):
 
 class Employee(Base):
     __tablename__ = "employees"
+    __table_args__ = (CheckConstraint("salary_tiyin >= 0", name="ck_employee_salary_nonnegative"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     full_name: Mapped[str] = mapped_column(String(180))
@@ -142,7 +145,10 @@ class Employee(Base):
 
 class PayrollAccrual(Base):
     __tablename__ = "payroll_accruals"
-    __table_args__ = (UniqueConstraint("employee_id", "period", name="uq_payroll_employee_period"),)
+    __table_args__ = (
+        UniqueConstraint("employee_id", "period", name="uq_payroll_employee_period"),
+        CheckConstraint("base_tiyin >= 0 AND bonus_tiyin >= 0 AND deduction_tiyin >= 0 AND net_tiyin >= 0", name="ck_payroll_amounts_nonnegative"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id"))
@@ -201,7 +207,7 @@ class Document(Base):
     __tablename__ = "documents"
     __table_args__ = (
         UniqueConstraint("doc_type", "number", name="uq_doc_type_number"),
-        CheckConstraint("status = 'draft' OR length(trim(comment)) >= 10 OR doc_type NOT IN ('cash_out', 'bank_out', 'expense', 'other_expense')", name="ck_expense_comment"),
+        CheckConstraint("status = 'draft' OR length(trim(comment)) >= 10 OR doc_type NOT IN ('cash_out', 'bank_out', 'expense', 'other_expense', 'salary', 'salary_payment')", name="ck_expense_comment"),
         CheckConstraint("amount_tiyin >= 0", name="ck_document_amount_nonnegative"),
     )
 
@@ -250,6 +256,7 @@ class DocumentLine(Base):
     __table_args__ = (
         CheckConstraint("qty > 0", name="ck_document_line_qty_positive"),
         CheckConstraint("price_tiyin >= 0", name="ck_document_line_price_nonnegative"),
+        CheckConstraint("vat_bp >= 0 AND vat_bp <= 10000", name="ck_document_line_vat_range"),
     )
 
     document: Mapped[Document] = relationship(back_populates="lines")

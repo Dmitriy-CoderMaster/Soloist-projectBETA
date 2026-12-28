@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ t(loc, 'app.title') }}{% endblock %}</title>
-  <link rel="stylesheet" href="/static/app.css?v=20261226-sp1">
+  <link rel="stylesheet" href="/static/app.css?v=20261228-mobile-admin">
 </head>
 <body>
   <aside class="rail">
@@ -38,7 +38,7 @@
         {% endfor %}
       </div>
       {% if user %}
-      <form method="post" action="/logout"><button type="submit">{{ t(loc, 'nav.logout') }}</button></form>
+      <form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">{{ t(loc, 'nav.logout') }}</button></form>
       {% endif %}
     </div>
   </aside>

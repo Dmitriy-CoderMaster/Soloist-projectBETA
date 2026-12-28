@@ -2,6 +2,7 @@
 {% block heading %}{{ t(loc, 'settings.title') }}{% endblock %}
 {% block body %}
 <form class="panel form narrow" method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <label>{{ t(loc, 'lang.ru') }}<input name="name_ru" value="{{ org.name_ru }}" required></label>
   <label>{{ t(loc, 'lang.uz') }}<input name="name_uz" value="{{ org.name_uz }}"></label>
   <label>{{ t(loc, 'lang.uz-Cyrl') }}<input name="name_uz_cyrl" value="{{ org.name_uz_cyrl }}"></label>

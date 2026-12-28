@@ -22,6 +22,7 @@ PREFIX = {
     "salary": "ЗП-НАЧ",
     "salary_payment": "ЗП-ВЫП",
 }
+EXPENSE_ACCOUNT_CODES = {"9410", "9430"}
 
 QTY_SCALE = 1000
 
@@ -79,6 +80,9 @@ def post(session: Session, doc: Document, user: User | None = None) -> None:
     if doc.doc_type in {"cash_out", "bank_out", "expense", "other_expense", "salary", "salary_payment"}:
         if len((doc.comment or "").strip()) < 10:
             raise PostingError("error.expense_comment")
+    for line in doc.lines:
+        if line.vat_bp < 0 or line.vat_bp > 10000:
+            raise PostingError("error.vat_invalid")
     if doc.doc_type in {"salary", "salary_payment"} and not doc.employee_id:
         raise PostingError("error.no_employee")
     if doc.doc_type in {"sale", "purchase", "invoice", "cash_in", "cash_out", "bank_in", "bank_out"}:
@@ -172,7 +176,10 @@ def post(session: Session, doc: Document, user: User | None = None) -> None:
         if not doc.article_id:
             raise PostingError("error.no_article")
         article = doc.article
-        add(article.account_code if article else "9410", "1010", doc.amount_tiyin, doc.comment)
+        account_code = article.account_code if article else ""
+        if account_code not in EXPENSE_ACCOUNT_CODES:
+            raise PostingError("error.invalid_expense_account")
+        add(account_code, "1010", doc.amount_tiyin, doc.comment)
     elif doc.doc_type == "salary":
         add("9430", "6710", doc.amount_tiyin, doc.comment)
     elif doc.doc_type == "salary_payment":

@@ -2,26 +2,53 @@
 {% block heading %}{{ t(loc, 'audit.title') }}{% endblock %}
 {% block body %}
 <section class="panel">
-  <h2>{{ t(loc, 'audit.expenses') }}</h2>
+  <div class="panel-head">
+    <div>
+      <h2>{{ t(loc, 'audit.expenses') }}</h2>
+      <p class="muted">{{ t(loc, 'audit.expenses_hint') }}</p>
+    </div>
+  </div>
   <form class="filters" method="get">
     <label>{{ t(loc, 'doc.date') }} <input type="date" name="date_from" value="{{ date_from }}"></label>
     <label>{{ t(loc, 'osv.to') }} <input type="date" name="date_to" value="{{ date_to }}"></label>
-    <label>{{ t(loc, 'audit.user') }}
-      <select name="user_id"><option value="">—</option>{% for u in users %}<option value="{{ u.id }}" {% if selected_user == u.id %}selected{% endif %}>{{ u.full_name }} ({{ u.username }})</option>{% endfor %}</select>
+    <label>{{ t(loc, 'audit.status') }}
+      <select name="status"><option value="">{{ t(loc, 'audit.all') }}</option><option value="draft" {% if selected_status == 'draft' %}selected{% endif %}>{{ t(loc, 'doc.draft') }}</option><option value="posted" {% if selected_status == 'posted' %}selected{% endif %}>{{ t(loc, 'doc.posted') }}</option></select>
     </label>
+    <label>{{ t(loc, 'audit.type') }}
+      <select name="doc_type"><option value="">{{ t(loc, 'audit.all') }}</option>{% for kind in ['cash_out', 'bank_out', 'expense', 'other_expense'] %}<option value="{{ kind }}" {% if selected_doc_type == kind %}selected{% endif %}>{{ t(loc, 'doc.' + kind) }}</option>{% endfor %}</select>
+    </label>
+    <label>{{ t(loc, 'audit.user') }}
+      <select name="user_id"><option value="">{{ t(loc, 'audit.all') }}</option>{% for u in users %}<option value="{{ u.id }}" {% if selected_user == u.id %}selected{% endif %}>{{ u.full_name }} ({{ u.username }})</option>{% endfor %}</select>
+    </label>
+    <label>{{ t(loc, 'audit.amount_from') }} <input name="amount_from" value="{{ amount_from }}" inputmode="decimal"></label>
+    <label>{{ t(loc, 'audit.amount_to') }} <input name="amount_to" value="{{ amount_to }}" inputmode="decimal"></label>
     <button class="btn primary" type="submit">{{ t(loc, 'osv.show') }}</button>
   </form>
+  <div class="stats-row">
+    <article><span>{{ t(loc, 'audit.posted_total') }}</span><b>{{ money(posted_total, loc) }}</b></article>
+    <article><span>{{ t(loc, 'audit.draft_total') }}</span><b>{{ money(draft_total, loc) }}</b></article>
+    <article><span>{{ t(loc, 'audit.records') }}</span><b>{{ expenses|length }}</b></article>
+  </div>
   <table>
-    <thead><tr><th>{{ t(loc, 'audit.date') }}</th><th>{{ t(loc, 'audit.user') }}</th><th>{{ t(loc, 'audit.action') }}</th><th>{{ t(loc, 'audit.entity') }}</th><th>{{ t(loc, 'audit.ip') }}</th><th>{{ t(loc, 'doc.comment') }}</th></tr></thead>
+    <thead><tr><th>{{ t(loc, 'audit.date') }}</th><th>{{ t(loc, 'audit.type') }}</th><th>{{ t(loc, 'audit.user') }}</th><th>{{ t(loc, 'audit.article') }}</th><th class="num">{{ t(loc, 'doc.amount') }}</th><th>{{ t(loc, 'doc.status') }}</th><th>{{ t(loc, 'doc.comment') }}</th><th></th></tr></thead>
     <tbody>
     {% for row in expenses %}
-      <tr><td>{{ row.doc_date.strftime('%d.%m.%Y') }}</td><td>{{ row.posted_by.full_name if row.posted_by else '—' }}</td><td><span class="pill posted">{{ t(loc, 'doc.posted') }}</span></td><td>{{ row.number }}</td><td>{{ row.posted_by.username if row.posted_by else '—' }}</td><td>{{ row.comment }}</td></tr>
-    {% else %}<tr><td colspan="6" class="empty">{{ t(loc, 'audit.no_data') }}</td></tr>{% endfor %}
+      <tr>
+        <td>{{ row.doc_date.strftime('%d.%m.%Y') }}<br><small class="muted">{{ row.number }}</small></td>
+        <td>{{ t(loc, 'doc.' + row.doc_type) }}</td>
+        <td><strong>{{ row.created_by.full_name if row.created_by else '—' }}</strong><br><small class="muted">{{ t(loc, 'audit.posted_by') }}: {{ row.posted_by.full_name if row.posted_by else '—' }}</small></td>
+        <td>{{ row.article.code + ' · ' + (row.article.name_ru if loc == 'ru' else (row.article.name_uz_cyrl if loc == 'uz-Cyrl' else row.article.name_uz)) if row.article else '—' }}</td>
+        <td class="num"><strong>{{ money(row.amount_tiyin, loc) }}</strong></td>
+        <td><span class="pill {{ row.status }}">{{ t(loc, 'doc.' + row.status) }}</span></td>
+        <td>{{ row.comment }}</td>
+        <td><a class="btn" href="/documents/{{ row.id }}">{{ t(loc, 'audit.open') }}</a></td>
+      </tr>
+    {% else %}<tr><td colspan="8" class="empty">{{ t(loc, 'audit.no_data') }}</td></tr>{% endfor %}
     </tbody>
   </table>
 </section>
 <section class="panel">
-  <h2>{{ t(loc, 'audit.title') }}</h2>
+  <h2>{{ t(loc, 'audit.history') }}</h2>
   <table><thead><tr><th>{{ t(loc, 'audit.date') }}</th><th>{{ t(loc, 'audit.user') }}</th><th>{{ t(loc, 'audit.action') }}</th><th>{{ t(loc, 'audit.entity') }}</th><th>{{ t(loc, 'audit.ip') }}</th></tr></thead>
   <tbody>{% for row in logs %}<tr><td>{{ row.created_at.strftime('%d.%m.%Y %H:%M') }}</td><td>{{ row.user.full_name if row.user else '—' }}</td><td>{{ row.action }}</td><td>{{ row.entity_type }} #{{ row.entity_id or '—' }}</td><td>{{ row.ip_address }}</td></tr>{% else %}<tr><td colspan="5" class="empty">{{ t(loc, 'audit.no_data') }}</td></tr>{% endfor %}</tbody></table>
 </section>
